@@ -21,8 +21,9 @@ Verified: `python src/probe_infos.py` on grid4x4, seed 42, 2026-12-05.
 
 ## Step
 - delta_time = 5 s per decision
-- num_seconds = 300 default (60 steps per episode)
+- num_seconds = 3600 default (720 steps per episode; full RESCO horizon)
 - Reward fn used: "diff-waiting-time"
+- Headless execution uses `libsumo` (`LIBSUMO_AS_TRACI=1` set before importing `sumo_rl`/`traci`) via `src/env/make_env.py`
 
 ## Info dict keys (system-wide, identical for all agents in same step)
 - system_mean_waiting_time : float
@@ -31,13 +32,20 @@ Verified: `python src/probe_infos.py` on grid4x4, seed 42, 2026-12-05.
 - system_total_arrived      : int
 - system_total_departed     : int
 
+## Tripinfo XML metrics (via `--tripinfo-output` parsed on `env.close()`)
+- mean_travel_time          : float (mean `<tripinfo duration=...>` across completed trips)
+- completed_trips           : int
+- tripinfo_mean_waiting_time: float
+
 ## Per-agent info keys
 - <agent_id>_stopped
 - <agent_id>_accumulated_waiting_time
 - <agent_id>_average_speed
 
 ## Downstream implications
-- PPO actor/critic input dim: 33, output dim: 8 (Categorical over 8 logits)
-- MAPPO actor input: 33, centralized critic input: 33 * 16 = 528 (decision in Stage 5)
-- All algorithms must log from the same `system_*` keys as fixed-time baseline
-  to keep comparison apples-to-apples
+- Parameter-shared ActorNet input dim: 33 + 16 (obs + agent one-hot) = 49, output dim: 8 (Categorical over 8 logits)
+- IPPO CriticNet input dim: 33 + 16 = 49 (local obs + agent one-hot)
+- MAPPO CTDE CriticNet input dim:
+  - `neighbor` (default): 5 * 33 + 16 = 181 (`[obs_i, obs_N, obs_S, obs_E, obs_W, agent_one_hot]`, zero-padded at grid edges)
+  - `global`: 16 * 33 + 16 = 544 (`[obs_all_16, agent_one_hot]`)
+- All algorithms log through `src/harness/eval_runner.py` across seeds 42..46 to keep comparison apples-to-apples

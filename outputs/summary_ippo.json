@@ -1,0 +1,119 @@
+{
+  "controller": "ippo",
+  "grid": "grid4x4",
+  "num_seconds": 3600,
+  "delta_time": 5,
+  "reward_fn": "diff-waiting-time",
+  "seeds": [
+    42,
+    43,
+    44,
+    45,
+    46
+  ],
+  "per_seed": [
+    {
+      "seed": 42,
+      "steps": 720,
+      "avg_waiting_time": 0.451841745616735,
+      "avg_stopped": 5.543055555555555,
+      "avg_speed": 10.740816545189547,
+      "arrived_total": 1459,
+      "departed_total": 1473,
+      "cumulative_mean_reward": -0.00187500000000011,
+      "mean_travel_time": 145.9986291980809,
+      "completed_trips": 1459,
+      "tripinfo_mean_waiting_time": 13.718300205620288
+    },
+    {
+      "seed": 43,
+      "steps": 720,
+      "avg_waiting_time": 0.4546308442487936,
+      "avg_stopped": 5.5680555555555555,
+      "avg_speed": 10.716770078603684,
+      "arrived_total": 1456,
+      "departed_total": 1473,
+      "cumulative_mean_reward": -0.003124999999999982,
+      "mean_travel_time": 145.71153846153845,
+      "completed_trips": 1456,
+      "tripinfo_mean_waiting_time": 13.858516483516484
+    },
+    {
+      "seed": 44,
+      "steps": 720,
+      "avg_waiting_time": 0.46069878772780815,
+      "avg_stopped": 5.636111111111111,
+      "avg_speed": 10.688047708760006,
+      "arrived_total": 1458,
+      "departed_total": 1473,
+      "cumulative_mean_reward": -0.016875000000000098,
+      "mean_travel_time": 146.52194787379972,
+      "completed_trips": 1458,
+      "tripinfo_mean_waiting_time": 13.976680384087791
+    },
+    {
+      "seed": 45,
+      "steps": 720,
+      "avg_waiting_time": 0.460071117560756,
+      "avg_stopped": 5.543055555555555,
+      "avg_speed": 10.739410029307358,
+      "arrived_total": 1461,
+      "departed_total": 1473,
+      "cumulative_mean_reward": -0.004375000000000092,
+      "mean_travel_time": 146.01984941820672,
+      "completed_trips": 1461,
+      "tripinfo_mean_waiting_time": 13.7419575633128
+    },
+    {
+      "seed": 46,
+      "steps": 720,
+      "avg_waiting_time": 0.43928911949553473,
+      "avg_stopped": 5.520833333333333,
+      "avg_speed": 10.79870349638946,
+      "arrived_total": 1461,
+      "departed_total": 1473,
+      "cumulative_mean_reward": -0.004374999999999921,
+      "mean_travel_time": 145.54893908282,
+      "completed_trips": 1461,
+      "tripinfo_mean_waiting_time": 13.682409308692677
+    }
+  ],
+  "aggregate": {
+    "avg_waiting_time": {
+      "mean": 0.4533063229299255,
+      "std": 0.00867168261839639
+    },
+    "avg_stopped": {
+      "mean": 5.562222222222222,
+      "std": 0.04455714876619521
+    },
+    "avg_speed": {
+      "mean": 10.73674957165001,
+      "std": 0.040721489077280446
+    },
+    "mean_travel_time": {
+      "mean": 145.96018080688916,
+      "std": 0.37133665013837713
+    },
+    "arrived_total": {
+      "mean": 1459.0,
+      "std": 2.1213203435596424
+    },
+    "departed_total": {
+      "mean": 1473.0,
+      "std": 0.0
+    },
+    "completed_trips": {
+      "mean": 1459.0,
+      "std": 2.1213203435596424
+    },
+    "cumulative_mean_reward": {
+      "mean": -0.006125000000000041,
+      "std": 0.006098155458825259
+    },
+    "tripinfo_mean_waiting_time": {
+      "mean": 13.795572789046007,
+      "std": 0.12084441186997179
+    }
+  }
+}

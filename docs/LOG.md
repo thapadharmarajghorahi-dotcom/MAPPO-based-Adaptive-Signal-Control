@@ -66,3 +66,24 @@ Per-agent keys also available: `<id>_stopped`, `<id>_accumulated_waiting_time`, 
 - `src/algorithms/ppo.py` scaffold against a mock env
 - Wire PPO to the real env, log same metric keys as baseline
 - First fixed-time vs PPO comparison on the same 3 seeds
+
+## 2026-12-05 — Full 3600s RESCO Benchmark Ladder (libsumo + Fixed-Time + Max-Pressure + IPPO + MAPPO)
+
+### Environment & Harness Upgrades
+- Installed `libsumo==1.29.0` (`LIBSUMO_AS_TRACI=1` via `importlib.util.find_spec` before `sumo_rl` import in `src/env/make_env.py`), reducing 3600 s episode runtime from ~160 s (TraCI socket) to ~8–11 s.
+- Added shared 5-seed (`42..46`), 3600 s evaluation harness (`src/harness/eval_runner.py`) with SUMO `--tripinfo-output` parsing for exact `mean_travel_time` and `src/harness/compare_results.py` for Markdown/CSV aggregation.
+
+### Implemented Controllers
+- `src/env/fixed_time.py` — RESCO native fixed schedule (`fixed_ts=True`)
+- `src/algorithms/max_pressure.py` — Varaiya Max-Pressure analytical baseline
+- `src/algorithms/common.py` & `src/algorithms/trainer.py` — `RunningMeanStd` obs normalization, `ActorNet` / `CriticNet` (LayerNorm + orthogonal init), strictly on-policy `RolloutBuffer` + GAE + clipped PPO update
+- `src/algorithms/ippo.py` — Parameter-shared IPPO (local critic, 25 episodes of 3600 s)
+- `src/algorithms/mappo.py` — Parameter-shared CTDE MAPPO (neighbor-augmented centralized critic, 25 episodes of 3600 s)
+
+### Benchmark Results (`grid4x4`, 3600 s, seeds 42–46, Mean ± Std)
+| Controller | Avg Wait (s) | Avg Stopped | Avg Speed (m/s) | Avg Travel Time (s) | Throughput (Arrived) | Cum. Mean Reward |
+|---|---:|---:|---:|---:|---:|---:|
+| Fixed-Time (RESCO) | 6.41 ± 0.03 | 26.82 ± 0.05 | 7.58 ± 0.01 | 202.89 ± 0.17 | 1440.0 ± 0.7 | -0.146 ± 0.003 |
+| Max-Pressure | 0.55 ± 0.01 | 7.07 ± 0.06 | 10.19 ± 0.02 | 152.91 ± 0.34 | 1457.8 ± 2.6 | -0.012 ± 0.005 |
+| IPPO (Shared) | 0.45 ± 0.01 | 5.56 ± 0.04 | 10.74 ± 0.04 | 145.96 ± 0.37 | 1459.0 ± 2.1 | -0.006 ± 0.006 |
+| MAPPO (CTDE) | 0.40 ± 0.02 | 5.09 ± 0.10 | 10.78 ± 0.04 | 144.57 ± 0.47 | 1459.0 ± 2.4 | -0.004 ± 0.002 |
