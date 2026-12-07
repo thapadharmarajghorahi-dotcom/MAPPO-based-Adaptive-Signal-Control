@@ -39,6 +39,7 @@ def make_grid4x4_env(
     use_gui: bool = False,
     tripinfo_relpath: str | None = None,
     sumo_warnings: bool = False,
+    scale: float = 1.0,
 ):
     """Create a PettingZoo ParallelEnv on RESCO grid4x4."""
     enable_libsumo(use_gui=use_gui)
@@ -48,12 +49,15 @@ def make_grid4x4_env(
     net_file = net_dir / "grid4x4.net.xml"
     route_file = net_dir / "grid4x4_1.rou.xml"
 
-    additional_cmd = None
+    cmd_parts: list[str] = []
+    if scale != 1.0:
+        cmd_parts.extend(["--scale", str(scale)])
     if tripinfo_relpath is not None:
         trip_path = Path(tripinfo_relpath)
         trip_path.parent.mkdir(parents=True, exist_ok=True)
         # env.py uses additional_sumo_cmd.split(), so keep path relative without spaces
-        additional_cmd = f"--tripinfo-output {tripinfo_relpath}"
+        cmd_parts.extend(["--tripinfo-output", tripinfo_relpath])
+    additional_cmd = " ".join(cmd_parts) if cmd_parts else None
 
     return sumo_rl.parallel_env(
         net_file=str(net_file),

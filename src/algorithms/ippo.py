@@ -24,29 +24,41 @@ def main():
     parser.add_argument("--delta-time", type=int, default=5)
     parser.add_argument("--rollout-steps", type=int, default=180)
     parser.add_argument("--train-seed", type=int, default=42)
+    parser.add_argument("--train-scales", type=float, nargs="+", default=[1.0])
+    parser.add_argument("--reward-fn", type=str, default="diff-waiting-time")
+    parser.add_argument("--algo-name", type=str, default="ippo")
     parser.add_argument("--eval-seeds", type=int, nargs="+", default=[42, 43, 44, 45, 46])
+    parser.add_argument("--eval-scale", type=float, default=1.0, help="Traffic demand multiplier during evaluation/GUI.")
     parser.add_argument("--eval-only", action="store_true")
+    parser.add_argument("--skip-eval", action="store_true")
+    parser.add_argument("--gui", action="store_true", help="Launch SUMO-GUI to visualize the trained policy.")
     args = parser.parse_args()
 
-    ckpt_path = CHECKPOINT_DIR / "ippo_grid4x4.pt"
+    ckpt_path = CHECKPOINT_DIR / f"{args.algo_name}_grid4x4.pt"
     if not args.eval_only:
         ckpt_path = train_on_policy(
-            algo_name="ippo",
+            algo_name=args.algo_name,
             critic_mode="local",
             episodes=args.episodes,
             num_seconds=args.num_seconds,
             delta_time=args.delta_time,
             rollout_steps=args.rollout_steps,
             seed=args.train_seed,
+            train_scales=tuple(args.train_scales),
+            reward_fn=args.reward_fn,
         )
 
-    evaluate_checkpoint(
-        algo_name="ippo",
-        ckpt_path=ckpt_path,
-        seeds=tuple(args.eval_seeds),
-        num_seconds=args.num_seconds,
-        delta_time=args.delta_time,
-    )
+    if not args.skip_eval:
+        evaluate_checkpoint(
+            algo_name=args.algo_name,
+            ckpt_path=ckpt_path,
+            seeds=tuple(args.eval_seeds),
+            num_seconds=args.num_seconds,
+            delta_time=args.delta_time,
+            use_gui=args.gui,
+            scale=args.eval_scale,
+            save_outputs=(not args.gui and args.eval_scale == 1.0),
+        )
 
 
 if __name__ == "__main__":

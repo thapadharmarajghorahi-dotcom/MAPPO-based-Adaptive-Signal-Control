@@ -34,15 +34,18 @@ def evaluate_controller(
     reward_fn: str = "diff-waiting-time",
     fixed_ts: bool = False,
     reset_hook: Callable[[object, dict, dict], None] | None = None,
+    use_gui: bool = False,
+    scale: float = 1.0,
+    save_outputs: bool = True,
 ) -> dict:
     """Evaluate a controller across multiple seeds and persist CSV + JSON summaries."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     per_seed = []
 
     for seed in seeds:
-        trip_rel = f"outputs/tripinfo_{name}_seed{seed}.xml"
-        trip_path = PROJECT_ROOT / trip_rel
-        if trip_path.exists():
+        trip_rel = None if use_gui else f"outputs/tripinfo_{name}_s{scale}_seed{seed}.xml"
+        trip_path = (PROJECT_ROOT / trip_rel) if trip_rel is not None else None
+        if trip_path is not None and trip_path.exists():
             trip_path.unlink()
 
         env = make_grid4x4_env(
@@ -51,9 +54,10 @@ def evaluate_controller(
             delta_time=delta_time,
             reward_fn=reward_fn,
             fixed_ts=fixed_ts,
-            use_gui=False,
+            use_gui=use_gui,
             tripinfo_relpath=trip_rel,
             sumo_warnings=False,
+            scale=scale,
         )
         obs, infos = env.reset(seed=seed)
         if reset_hook is not None:
@@ -85,23 +89,28 @@ def evaluate_controller(
 
         env.close()
 
-        trip_stats = parse_tripinfo(trip_path)
-        if trip_path.exists():
+        trip_stats = (
+            parse_tripinfo(trip_path)
+            if trip_path is not None
+            else {"completed_trips": 0, "mean_travel_time": float("nan"), "tripinfo_mean_waiting_time": float("nan")}
+        )
+        if trip_path is not None and trip_path.exists():
             trip_path.unlink()
 
-        csv_path = OUTPUT_DIR / f"{name}_grid4x4_seed{seed}.csv"
-        try:
-            with csv_path.open("w", newline="") as f:
-                writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-                writer.writeheader()
-                writer.writerows(rows)
-        except PermissionError:
-            fallback_path = OUTPUT_DIR / f"{name}_grid4x4_seed{seed}_{num_seconds}s.csv"
-            print(f"[warn] {csv_path} is locked; writing to {fallback_path} instead.")
-            with fallback_path.open("w", newline="") as f:
-                writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-                writer.writeheader()
-                writer.writerows(rows)
+        if not use_gui and save_outputs:
+            csv_path = OUTPUT_DIR / f"{name}_grid4x4_seed{seed}.csv"
+            try:
+                with csv_path.open("w", newline="") as f:
+                    writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+                    writer.writeheader()
+                    writer.writerows(rows)
+            except PermissionError:
+                fallback_path = OUTPUT_DIR / f"{name}_grid4x4_seed{seed}_{num_seconds}s.csv"
+                print(f"[warn] {csv_path} is locked; writing to {fallback_path} instead.")
+                with fallback_path.open("w", newline="") as f:
+                    writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+                    writer.writeheader()
+                    writer.writerows(rows)
 
         n_rows = len(rows)
         seed_summary = {
@@ -146,6 +155,7 @@ def evaluate_controller(
     summary = {
         "controller": name,
         "grid": "grid4x4",
+        "scale": float(scale),
         "num_seconds": num_seconds,
         "delta_time": delta_time,
         "reward_fn": reward_fn,
@@ -154,7 +164,8 @@ def evaluate_controller(
         "aggregate": aggregate,
     }
 
-    summary_path = OUTPUT_DIR / f"summary_{name}.json"
-    summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(f"Saved summary -> {summary_path}")
+    if not use_gui and save_outputs:
+        summary_path = OUTPUT_DIR / f"summary_{name}.json"
+        summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        print(f"Saved summary -> {summary_path}")
     return summary

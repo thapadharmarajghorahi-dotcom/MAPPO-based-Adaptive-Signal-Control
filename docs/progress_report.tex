@@ -1,0 +1,440 @@
+\documentclass[12pt,a4paper]{report}
+
+% --- Page Layout & Typography ---
+\usepackage[a4paper,left=1.25in,right=1in,top=1in,bottom=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{setspace}
+\onehalfspacing
+
+% --- Math, Graphics, Tables, Lists, Links ---
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+% --- Chapter & Section Title Formatting ---
+\titleformat{\chapter}[hang]
+  {\normalfont\Large\bfseries}{\thechapter.}{0.8em}{}
+\titlespacing*{\chapter}{0pt}{-10pt}{14pt}
+
+\titleformat{\section}
+  {\normalfont\large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}
+  {\normalfont\normalsize\bfseries}{\thesubsection}{0.8em}{}
+
+\begin{document}
+
+% ==============================================================================
+% TITLE PAGE
+% ==============================================================================
+\begin{titlepage}
+    \centering
+    \begin{flushright}
+        \textbf{Cluster: AIML}
+    \end{flushright}
+    \vspace{0.8cm}
+
+    {\large\bfseries TRIBHUVAN UNIVERSITY}\\[0.2cm]
+    {\large\bfseries INSTITUTE OF ENGINEERING}\\[0.2cm]
+    {\large\bfseries PULCHOWK CAMPUS}\\[1.2cm]
+
+    {\Large\bfseries Multi-Agent Reinforcement Learning Based Adaptive Traffic Signal Control for Smart Cities}\\[1.4cm]
+
+    {\normalsize Submitted by}\\[0.5cm]
+    {\bfseries
+        Dharma Raj Thapa Chhetri (PUL079BEI017)\\[0.2cm]
+        Prem Raj Shrestha (PUL079BEI027)\\[0.2cm]
+        Shishir Basnet (PUL079BEI038)
+    }\\[1.5cm]
+
+    {\normalsize A}\\[0.3cm]
+    {\bfseries BE MAJOR PROJECT PROGRESS REPORT}\\[0.6cm]
+    {\normalsize SUBMITTED TO THE}\\[0.2cm]
+    {\bfseries DEPARTMENT OF ELECTRONICS \& COMPUTER ENGINEERING}\\[0.4cm]
+    {\normalsize IN PARTIAL FULFILLMENT OF THE REQUIREMENTS FOR THE DEGREE OF}\\[0.2cm]
+    {\bfseries BACHELOR OF ENGINEERING IN ELECTRONICS ENGINEERING}\\[1.5cm]
+
+    \vfill
+    {\bfseries DEPARTMENT OF ELECTRONICS \& COMPUTER ENGINEERING}\\
+    {\bfseries LALITPUR, NEPAL}\\[0.4cm]
+    {\bfseries DECEMBER 2026}
+\end{titlepage}
+
+% ==============================================================================
+% FRONT MATTER
+% ==============================================================================
+\pagenumbering{roman}
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+Urban traffic congestion remains one of the major challenges in modern cities, where conventional fixed-time signal schedules fail to adapt to fluctuating rush-hour demand. This progress report documents the design, implementation, and empirical evaluation of a Multi-Agent Reinforcement Learning (MARL) adaptive traffic signal control framework built on the Simulation of Urban Mobility (SUMO) platform using Multi-Agent Proximal Policy Optimization (MAPPO) under Centralized Training with Decentralized Execution (CTDE).
+
+To establish a rigorous and fast experimental platform, the simulation pipeline integrates in-process \texttt{libsumo} bindings with \texttt{sumo-rl} and PettingZoo, achieving roughly a $15\times$ speedup over socket-based TraCI for headless training while preserving SUMO-GUI support for live visual demonstration. Each intersection shares a decentralized actor network conditioned on normalized local observations and an agent-ID one-hot encoding, while training is guided by a centralized CTDE critic conditioned on local and four-neighbor observations using a strictly on-policy rollout buffer, Generalized Advantage Estimation (GAE), and the \texttt{diff-waiting-time} reward function.
+
+Four controllers---RESCO Fixed-Time, Varaiya Max-Pressure, parameter-shared Independent PPO (IPPO), and CTDE MAPPO---have been implemented and evaluated across five random seeds (42--46) over full 3600~s episodes on the 16-intersection RESCO \texttt{grid4x4} benchmark, including exact travel-time extraction via SUMO's \texttt{--tripinfo-output}. MAPPO achieves the strongest performance across every metric, reducing average waiting time by $93.8\%$ relative to Fixed-Time ($6.41\text{ s} \rightarrow 0.40\text{ s}$), $27.3\%$ relative to Max-Pressure ($0.55\text{ s} \rightarrow 0.40\text{ s}$), and $12.0\%$ relative to IPPO ($0.45\text{ s} \rightarrow 0.40\text{ s}$), while lowering average travel time from $202.89\text{ s}$ to $144.57\text{ s}$. Remaining project work focuses on critic and reward ablations, heavy-traffic and unseen demand generalization testing, and final deployment packaging.
+
+\tableofcontents
+\listoffigures
+\listoftables
+
+\chapter*{Abbreviations}
+\addcontentsline{toc}{chapter}{Abbreviations}
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Abbreviation} & \textbf{Full Form} \\
+\midrule
+AI & Artificial Intelligence \\
+CTDE & Centralized Training with Decentralized Execution \\
+Dec-POMDP & Decentralized Partially Observable Markov Decision Process \\
+GAE & Generalized Advantage Estimation \\
+IPPO & Independent Proximal Policy Optimization \\
+ITS & Intelligent Transportation System \\
+\texttt{libsumo} & C++ In-Process SUMO Simulation Library \\
+MAPPO & Multi-Agent Proximal Policy Optimization \\
+MARL & Multi-Agent Reinforcement Learning \\
+MDP & Markov Decision Process \\
+OSM & OpenStreetMap \\
+PPO & Proximal Policy Optimization \\
+RESCO & Reinforcement Learning for Traffic Signal Control \\
+RL & Reinforcement Learning \\
+SUMO & Simulation of Urban Mobility \\
+TraCI & Traffic Control Interface \\
+TSC & Traffic Signal Control \\
+\bottomrule
+\end{tabularx}
+
+\clearpage
+\pagenumbering{arabic}
+
+% ==============================================================================
+% CHAPTER 1: INTRODUCTION & OBJECTIVES
+% ==============================================================================
+\chapter{Introduction}
+
+\section{Background}
+Traffic congestion has become a critical issue in urban transportation systems. Increasing vehicle populations and static traffic signal schedules contribute significantly to travel delays, queue spillback, fuel consumption, and environmental pollution. Traditional fixed-time signal plans are derived from historical volume counts and cannot adapt dynamically when traffic demand surges during peak hours or shifts unpredictably across corridors.
+
+Recent advances in Reinforcement Learning (RL) and Multi-Agent Reinforcement Learning (MARL) enable signalized intersections to learn adaptive, cooperative timing policies directly from real-time traffic observations. Under the Centralized Training with Decentralized Execution (CTDE) paradigm, intersections can leverage broader regional traffic context during training while executing solely on local detector inputs at deployment time, avoiding runtime inter-intersection communication bottlenecks.
+
+\section{Problem Statement}
+Existing fixed-time traffic signal systems cannot effectively respond to dynamic, non-uniform urban traffic demand, leading to prolonged waiting times, growing intersection queues, and reduced network throughput. Furthermore, evaluating learning-based traffic controllers solely against naive fixed-time schedules or isolated single-intersection baselines fails to demonstrate whether multi-agent coordination truly improves upon strong analytical controllers and independent RL learners. This project addresses these challenges by developing, validating, and systematically benchmarking a CTDE MAPPO adaptive traffic signal control system.
+
+\section{Objectives}
+\subsection{Main Objective}
+To design, implement, and benchmark a Multi-Agent Reinforcement Learning based adaptive traffic signal control system capable of reducing urban traffic congestion and improving network efficiency.
+
+\subsection{Specific Objectives}
+\begin{enumerate}
+    \item To establish a reproducible, high-throughput multi-intersection SUMO simulation and evaluation pipeline on the RESCO \texttt{grid4x4} benchmark using \texttt{libsumo} and \texttt{sumo-rl}.
+    \item To implement a progressive four-controller benchmark ladder comprising RESCO Fixed-Time, Varaiya Max-Pressure, Independent PPO (IPPO), and parameter-shared CTDE MAPPO.
+    \item To conduct multi-seed, full-horizon (3600~s) quantitative evaluation using waiting time, stopped vehicles, speed, exact travel time (\texttt{--tripinfo-output}), and throughput, followed by ablations and heavy-traffic demand generalization evaluation.
+\end{enumerate}
+
+% ==============================================================================
+% CHAPTER 2: LITERATURE REVIEW
+% ==============================================================================
+\chapter{Literature Review}
+
+\section{Review of Related Theory}
+
+\subsection{Traffic Signal Control}
+Traffic Signal Control (TSC) regulates right-of-way at road intersections through timed green and yellow phases. \textit{Fixed-time control} precomputes static cycle lengths and phase splits from historical flow volumes and keeps them constant regardless of real-time demand. \textit{Actuated control} extends or terminates phases using loop detector presence but offers limited network-level coordination. Analytical adaptive strategies such as \textit{Max-Pressure} select the phase maximizing the difference between upstream and downstream queue pressure, providing strong throughput guarantees without requiring training. Learning-based controllers extend this capability by optimizing long-horizon cumulative delay directly from high-dimensional traffic observations.
+
+\subsection{Reinforcement Learning and Dec-POMDP Formulation}
+A single-agent Markov Decision Process (MDP) is defined by $\langle S, A, P, R, \gamma \rangle$, where $S$ is the state space, $A$ is the action space, $P(s' \mid s, a)$ is the transition kernel, $R(s, a)$ is the reward function, and $\gamma \in [0, 1)$ is the discount factor. When $N$ traffic intersections act simultaneously in a shared road network and each agent observes only its local intersection state $o_i^t$ rather than the full network state, the problem is formally a \textbf{Decentralized Partially Observable Markov Decision Process (Dec-POMDP)}.
+
+A core challenge in MARL is non-stationarity: because all intersections update their policies concurrently, the transition dynamics perceived by any individual agent shift over time. \textit{Independent learners} (such as IPPO) train each agent using only local observations and local critics, whereas \textit{CTDE} methods (such as MAPPO) condition a centralized value function on neighbor or joint observations during training to reduce variance and encourage implicit coordination, while discarding the critic at execution time.
+
+\subsection{Proximal Policy Optimization}
+Proximal Policy Optimization (PPO) is an on-policy actor-critic algorithm that stabilizes training by constraining policy updates through a clipped probability-ratio surrogate objective~\cite{schulman2017ppo}. Because PPO relies on trajectories collected under the current policy, transitions are stored in an \textit{on-policy rollout buffer}, processed with Generalized Advantage Estimation (GAE), updated for $K$ minibatch epochs, and immediately cleared before the next rollout.
+
+\section{Review of Related Works}
+
+Early work by Wiering~\cite{wiering2000} formulated multi-intersection traffic control as a MARL problem using tabular Q-learning, demonstrating gains over fixed-time plans despite limited inter-agent coordination. Van der Pol and Oliehoek~\cite{vanderpol2016} combined deep RL with max-plus message passing among neighboring intersections, confirming that explicit neighbor coordination reduces network-wide delay relative to fully independent learners.
+
+Wei et al.~\cite{wei2019presslight} introduced PressLight, embedding max-pressure balance into the reward signal to eliminate fragile hand-tuned multi-objective weights across arterial corridors. Yu et al.~\cite{yu2022mappo} demonstrated that Multi-Agent PPO (MAPPO) with parameter sharing, observation normalization, and agent-specific centralized critic inputs matches or surpasses more complex value-decomposition methods across cooperative benchmarks, directly motivating the architecture implemented in this project.
+
+Noaeen et al.~\cite{noaeen2022review} reviewed urban RL-TSC literature and highlighted widespread inconsistencies in benchmarks, horizons, and baselines, underscoring the importance of standardized RESCO suites and strong non-RL baselines. Bouktif et al.~\cite{bouktif2023} further showed that inconsistent or over-engineered reward functions destabilize convergence and hurt generalization. Recent studies have also explored federated training for data privacy (Bao et al.~\cite{bao2023federated}), grouped critics for city-scale scalability (GPLight, Liu et al.~\cite{liu2023gplight}), emergency vehicle priority routing (EMVLight, Su et al.~\cite{su2023emvlight}), heterogeneous intersection generalization (Bie et al.~\cite{bie2024hetero}; HeteroLight, Zhang et al.~\cite{zhang2024heterolight}), and policy interpretability for traffic engineers (Xlight, Cai et al.~\cite{cai2025xlight}).
+
+% ==============================================================================
+% CHAPTER 3: SYSTEM ARCHITECTURE & METHODOLOGY
+% ==============================================================================
+\chapter{System Architecture \& Methodology}
+
+\section{CTDE System Architecture}
+The implemented adaptive traffic signal control system follows a modular five-component CTDE architecture, illustrated in Figure~\ref{fig:architecture}. During training, all 16 intersections interact with SUMO in parallel via \texttt{libsumo} and store on-policy trajectories in a rollout buffer that updates both the parameter-shared actor and the centralized critic. At execution time, the centralized critic, rollout buffer, and trainer are discarded; only the lightweight shared actor network and its saved \texttt{RunningMeanStd} observation normalizer are required.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_architecture.png}
+    \caption{Implemented CTDE MAPPO System Architecture for Multi-Intersection Adaptive Traffic Signal Control.}
+    \label{fig:architecture}
+\end{figure}
+
+\section{State, Action, and Reward Formulation}
+On the RESCO \texttt{grid4x4} benchmark, 16 signalized intersections (\texttt{A0}--\texttt{D3}, 80 non-internal road edges) are wrapped through \texttt{sumo-rl} and PettingZoo \texttt{ParallelEnv} with control interval $\Delta t = 5\text{ s}$, yellow clearance $t_y = 2\text{ s}$, minimum green $t_{\min} = 5\text{ s}$, and full episode horizon $H = 3600\text{ s}$ (720 decision steps per episode).
+
+\begin{itemize}
+    \item \textbf{Local Observation ($o_i^t \in \mathbb{R}^{33}$):} Concatenation of the 8-D active green phase one-hot vector, a binary minimum-green readiness flag, 12 incoming lane densities, and 12 incoming lane queue ratios. Observations are standardized online via Welford's \texttt{RunningMeanStd} and clipped to $[-10, 10]$ to yield $\tilde{o}_i^t$.
+    \item \textbf{Action Space ($a_i^t \in \{0, \dots, 7\}$):} Discrete selection of one of 8 valid green signal phases (\texttt{Discrete(8)}). Phase transitions automatically insert a 2~s yellow interval and respect minimum green constraints.
+    \item \textbf{Reward Signal ($r_i^t$):} To avoid conflicting multi-term gradients, a single clean primary reward (\texttt{diff-waiting-time}) is used, measuring the step-to-step reduction in accumulated waiting time across incoming lanes at intersection $i$:
+    \begin{equation}
+        r_i^t = \frac{W_i^{t-1} - W_i^t}{100},
+    \end{equation}
+    where $W_i^t$ is the total accumulated waiting time of vehicles on incoming lanes of intersection $i$ at step $t$.
+\end{itemize}
+
+\section{Controller Formulations}
+To evaluate MAPPO rigorously, four controllers are implemented on identical environment interfaces:
+
+\begin{enumerate}
+    \item \textbf{Fixed-Time (RESCO):} Executes the native signal program encoded in \texttt{grid4x4.net.xml} (\texttt{fixed\_ts=True}: 10~s green + 3~s yellow cycling through all 8 phases).
+    \item \textbf{Varaiya Max-Pressure:} For each intersection $i$ and candidate green phase $p \in \{0,\dots,7\}$, let $\mathcal{M}_i(p)$ denote the set of unique incoming-to-outgoing lane pairs $(l_{\text{in}}, l_{\text{out}})$ receiving green (\texttt{'G'}/\texttt{'g'}) in phase $p$. At every decision step, Max-Pressure selects:
+    \begin{equation}
+        a_i^t = \arg\max_{p} \sum_{(l_{\text{in}},\, l_{\text{out}}) \in \mathcal{M}_i(p)} \big( q(l_{\text{in}}) - q(l_{\text{out}}) \big),
+    \end{equation}
+    where $q(l)$ is the halting vehicle count on lane $l$.
+    \item \textbf{Independent PPO (IPPO):} Uses a parameter-shared actor $\pi_\theta(a_i^t \mid \tilde{o}_i^t, \mathrm{id}_i)$ (input dim $33 + 16 = 49$) paired with a strictly local critic $V_\phi(\tilde{o}_i^t, \mathrm{id}_i)$ (input dim $49$).
+    \item \textbf{MAPPO (CTDE):} Uses the identical parameter-shared actor $\pi_\theta(a_i^t \mid \tilde{o}_i^t, \mathrm{id}_i)$, but replaces the local critic with a centralized critic $V_\phi(s_i^t)$. In our default \texttt{neighbor} mode, $s_i^t$ concatenates intersection $i$'s normalized observation with its four cardinal neighbors $[\tilde{o}_i^t, \tilde{o}_N^t, \tilde{o}_S^t, \tilde{o}_E^t, \tilde{o}_W^t, \mathrm{id}_i]$ (zero-padded at grid boundaries; input dim $5 \times 33 + 16 = 181$). A \texttt{global} critic mode ($16 \times 33 + 16 = 544$ dims) is also implemented for upcoming ablation experiments.
+\end{enumerate}
+
+Both IPPO and MAPPO optimize the clipped PPO surrogate objective using GAE advantages $\hat{A}_i^t$ computed over strictly on-policy rollout segments of length $T = 180$ steps ($180 \times 16 = 2{,}880$ transitions per update):
+\begin{equation}
+    \mathcal{L}^{\text{CLIP}}(\theta) = \mathbb{E}_t \left[ \min\Big( \rho_t(\theta)\hat{A}_t,\; \mathrm{clip}\big(\rho_t(\theta), 1-\epsilon, 1+\epsilon\big)\hat{A}_t \Big) \right], \quad
+    \rho_t(\theta) = \frac{\pi_\theta(a_t \mid \tilde{o}_t, \mathrm{id})}{\pi_{\theta_{\text{old}}}(a_t \mid \tilde{o}_t, \mathrm{id})},
+\end{equation}
+combined with a clipped value loss ($\mathrm{vf\_coef} = 0.5$) and an entropy bonus ($\mathrm{ent\_coef} = 0.01$).
+
+% ==============================================================================
+% CHAPTER 4: WORK COMPLETED & IMPLEMENTATION
+% ==============================================================================
+\chapter{Work Completed \& Implementation}
+
+\section{Implemented Software Architecture}
+As of this progress milestone, the complete simulation, baseline, training, evaluation, plotting, and live visual demonstration pipeline has been implemented in Python 3.11 with PyTorch 2.14 (CPU), SUMO 1.27.1, \texttt{libsumo} 1.29.0, \texttt{sumo-rl} 1.4.5, and PettingZoo 1.28.0. Table~\ref{tab:modules} summarizes the implemented repository modules.
+
+\begin{table}[H]
+\centering
+\caption{Implemented Codebase Modules and Responsibilities}
+\label{tab:modules}
+\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Module Path} & \textbf{Responsibility} \\
+\midrule
+\texttt{paths.py} & Centralized project path resolution (\texttt{RESCO\_NETS}, \texttt{OUTPUT\_DIR}, \texttt{CHECKPOINT\_DIR}). \\
+\texttt{src/env/make\_env.py} & Environment factory for \texttt{grid4x4}; activates \texttt{libsumo} safely before \texttt{sumo\_rl} import, attaches \texttt{--tripinfo-output}, parses trip XML, and computes 4-neighbor grid adjacency. \\
+\texttt{src/harness/eval\_runner.py} & Unified multi-seed evaluation runner logging per-step CSVs, extracting exact travel times from tripinfo XML, and writing JSON aggregates; supports \texttt{--gui} without overwriting benchmarks. \\
+\texttt{src/harness/compare\_results.py} & Aggregates \texttt{summary\_*.json} files into formatted Markdown and CSV comparison tables. \\
+\texttt{src/harness/plot\_results.py} & Generates publication-ready 300-DPI training, benchmark, time-series, architecture, and Gantt figures. \\
+\texttt{src/env/fixed\_time.py} & Evaluates the native RESCO fixed-time schedule (\texttt{fixed\_ts=True}) across 5 seeds. \\
+\texttt{src/algorithms/max\_pressure.py} & Implements dynamic phase-to-lane Varaiya Max-Pressure control using SUMO controlled links and halting counts. \\
+\texttt{src/algorithms/common.py} & \texttt{RunningMeanStd}, orthogonal-initialized \texttt{ActorNet} and \texttt{CriticNet} (LayerNorm + Tanh), strictly on-policy \texttt{RolloutBuffer}, GAE, critic feature builders, and clipped PPO updates. \\
+\texttt{src/algorithms/trainer.py} & Shared training loop and deterministic CTDE checkpoint evaluator (discarding critic at inference). \\
+\texttt{src/algorithms/ippo.py} & CLI entry point for training, 5-seed evaluation, and \texttt{--gui} demo of IPPO (\texttt{critic\_mode="local"}). \\
+\texttt{src/algorithms/mappo.py} & CLI entry point for training, 5-seed evaluation, and \texttt{--gui} demo of CTDE MAPPO (\texttt{critic\_mode="neighbor"} or \texttt{"global"}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Key Engineering Highlights}
+\begin{itemize}
+    \item \textbf{In-Process \texttt{libsumo} Acceleration:} Standard socket-based TraCI required approximately $160\text{ s}$ per 3600~s episode on \texttt{grid4x4}. By verifying package presence via \texttt{importlib.util.find\_spec("libsumo")} and setting \texttt{LIBSUMO\_AS\_TRACI=1} strictly prior to importing \texttt{traci}/\texttt{sumo\_rl}, per-episode runtime dropped to \textbf{8--11~s} ($\approx 15\times$ speedup), allowing a full 25-episode training run plus 5-seed evaluation to complete in $4\text{ min } 17\text{ s}$ on CPU.
+    \item \textbf{Exact Travel-Time Measurement:} Each headless evaluation seed passes \texttt{--tripinfo-output} to SUMO (using whitespace-safe relative paths) and parses \texttt{<tripinfo duration="..." waitingTime="..."/>} upon \texttt{env.close()}, providing exact average trip duration alongside step-level metrics.
+    \item \textbf{Interactive SUMO-GUI Demo Mode:} Both \texttt{mappo.py} and \texttt{ippo.py} support \texttt{--eval-only --gui}, automatically disabling \texttt{libsumo} in favor of \texttt{sumo-gui} over TraCI so learned policies can be inspected visually in real time.
+\end{itemize}
+
+\section{Dataset and Training Configuration}
+The \texttt{RESCO grid4x4} route file (\texttt{grid4x4\_1.rou.xml}) contains 1,473 vehicles departing between $0.0\text{ s}$ and $3494.0\text{ s}$ across 1,207 unique departure timestamps, forming a realistic bell-shaped rush-hour wave peaking at 427 departures in the $1800\text{--}2400\text{ s}$ window (compared to 141 in $0\text{--}600\text{ s}$ and 116 in $3000\text{--}3600\text{ s}$). Table~\ref{tab:hyperparams} lists the hyperparameters shared identically between IPPO and MAPPO so comparisons isolate the effect of the centralized critic.
+
+\begin{table}[H]
+\centering
+\caption{Simulation and On-Policy PPO/MAPPO Training Hyperparameters}
+\label{tab:hyperparams}
+\small
+\begin{tabularx}{\textwidth}{@{}p{5.8cm}X@{}}
+\toprule
+\textbf{Parameter} & \textbf{Value} \\
+\midrule
+\multicolumn{2}{@{}l}{\textit{\textbf{Simulation Environment}}} \\
+Network / Agents & \texttt{RESCO grid4x4} / 16 signalized intersections (\texttt{A0}--\texttt{D3}) \\
+Episode Horizon ($H$) & 3600~s (720 decision steps per episode) \\
+Control Interval ($\Delta t$) & 5~s ($t_y = 2\text{ s}$ yellow clearance, $t_{\min} = 5\text{ s}$ min green) \\
+Reward Function & \texttt{diff-waiting-time} \\
+Evaluation Seeds & 5 seeds (42, 43, 44, 45, 46) \\
+\midrule
+\multicolumn{2}{@{}l}{\textit{\textbf{On-Policy PPO / MAPPO Training}}} \\
+Training Episodes & 25 episodes ($288{,}000$ total agent-steps) \\
+Rollout Horizon ($T$) & 180 steps (4 updates/episode, 100 PPO updates total) \\
+Actor / Critic Network & 2-layer MLP ($128 \times 128$), LayerNorm + Tanh, orthogonal init \\
+Actor / Critic Input Dim & Actor: 49 (33 obs + 16 ID); IPPO Critic: 49; MAPPO Critic: 181 (neighbor) \\
+Actor / Critic Learning Rate & $3 \times 10^{-4}$ / $5 \times 10^{-4}$ (Adam, $\epsilon = 10^{-5}$) \\
+Discount ($\gamma$) / GAE ($\lambda$) & $0.99$ / $0.95$ \\
+PPO Clip ($\epsilon$) / Update Schedule & $0.2$ / 4 epochs, 4 minibatches per update \\
+Value / Entropy / Grad Clip & $\mathrm{vf\_coef} = 0.5$, $\mathrm{ent\_coef} = 0.01$, $\max\|\nabla\| = 0.5$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==============================================================================
+% CHAPTER 5: EXPERIMENTAL RESULTS & ANALYSIS
+% ==============================================================================
+\chapter{Experimental Results \& Analysis}
+
+\section{Training Convergence}
+Figure~\ref{fig:training} plots the training trajectories of IPPO and CTDE MAPPO across 25 full 3600~s episodes on \texttt{grid4x4}. Both controllers start from random initial policies with high congestion ($11.39\text{--}12.14\text{ s}$ mean waiting time and $\approx 35$ stopped vehicles) and rapidly surpass the Fixed-Time baseline by Episode 3--4. By Episode 25, training waiting time converges smoothly to $0.72\text{ s}$ for IPPO and $0.66\text{ s}$ for MAPPO (even under stochastic exploration), with policy entropy decaying cleanly from $2.08$ to $1.33\text{--}1.43$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_training_curves.png}
+    \caption{Training Convergence of IPPO and CTDE MAPPO over 25 Full 3600~s Episodes on RESCO \texttt{grid4x4}, Compared Against Fixed-Time and Max-Pressure Baselines.}
+    \label{fig:training}
+\end{figure}
+
+\section{Multi-Seed Benchmark Comparison}
+After training, the learned actors (deterministic argmax execution; centralized critic discarded for MAPPO) were evaluated across five seeds (42--46) over 3600~s alongside Fixed-Time and Max-Pressure. Table~\ref{tab:results} and Figure~\ref{fig:benchmark} present the complete results.
+
+\begin{table}[H]
+\centering
+\caption{5-Seed Evaluation Results on RESCO \texttt{grid4x4} (3600~s Horizon, Mean $\pm$ Std)}
+\label{tab:results}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Controller} & \textbf{Avg Wait (s)} & \textbf{Stopped Veh.} & \textbf{Speed (m/s)} & \textbf{Travel Time (s)} & \textbf{Arrived} & \textbf{Cum.\ Reward} \\
+\midrule
+Fixed-Time (RESCO) & $6.41 \pm 0.03$ & $26.82 \pm 0.05$ & $7.58 \pm 0.01$ & $202.89 \pm 0.17$ & $1440.0 \pm 0.7$ & $-0.146 \pm 0.003$ \\
+Max-Pressure       & $0.55 \pm 0.01$ & $7.07 \pm 0.06$  & $10.19 \pm 0.02$ & $152.91 \pm 0.34$ & $1457.8 \pm 2.6$ & $-0.012 \pm 0.005$ \\
+IPPO (Shared)      & $0.45 \pm 0.01$ & $5.56 \pm 0.04$  & $10.74 \pm 0.04$ & $145.96 \pm 0.37$ & $1459.0 \pm 2.1$ & $-0.006 \pm 0.006$ \\
+\textbf{MAPPO (CTDE)} & $\mathbf{0.40 \pm 0.02}$ & $\mathbf{5.09 \pm 0.10}$ & $\mathbf{10.78 \pm 0.04}$ & $\mathbf{144.57 \pm 0.47}$ & $\mathbf{1459.0 \pm 2.4}$ & $\mathbf{-0.004 \pm 0.002}$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_benchmark_comparison.png}
+    \caption{Multi-Metric 5-Seed Benchmark Comparison (Mean $\pm$ Std) Across All Four Controllers on RESCO \texttt{grid4x4}.}
+    \label{fig:benchmark}
+\end{figure}
+
+\section{Temporal Rush-Hour Behavior and Key Findings}
+Figure~\ref{fig:timeseries} illustrates how each controller responds to the bell-shaped demand surge across the 3600~s horizon (shaded rush-hour peak from $1200\text{ s}$ to $2400\text{ s}$).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_timeseries_rushhour.png}
+    \caption{Temporal Evolution of Network Mean Waiting Time and Stopped Vehicles Across the 3600~s Episode (5-Seed Mean with 30~s Moving Average and $\pm 1\sigma$ Band).}
+    \label{fig:timeseries}
+\end{figure}
+
+Three clear empirical conclusions emerge from these results:
+\begin{enumerate}
+    \item \textbf{Massive Gain Over Fixed-Time:} Because Fixed-Time cycles blindly through all 8 phases regardless of lane queues, stopped vehicles spike above 80 during the $1800\text{--}2100\text{ s}$ rush hour and mean waiting time oscillates around $6.41\text{ s}$. CTDE MAPPO reduces mean waiting time by \textbf{93.8\%}, stopped vehicles by \textbf{81.0\%}, and average travel time by \textbf{28.7\%} ($-58.3\text{ s}$ per vehicle), while boosting network speed by \textbf{+42.2\%}.
+    \item \textbf{RL Surpasses Strong Analytical Control (Max-Pressure):} Varaiya Max-Pressure proves to be a formidable non-RL baseline ($0.55\text{ s}$ waiting time, $152.91\text{ s}$ travel time). Nevertheless, both parameter-shared RL policies outperform Max-Pressure by anticipating queue dynamics over multi-step horizons: MAPPO cuts waiting time by \textbf{27.3\%}, stopped vehicles by \textbf{28.0\%}, and travel time by \textbf{8.3~s} ($-5.5\%$) compared to Max-Pressure.
+    \item \textbf{Isolated Benefit of CTDE (MAPPO vs.\ IPPO):} Using identical actor architectures, hyperparameters, and training budgets, conditioning the critic on local + 4-neighbor states during training allows MAPPO to outperform IPPO across all congestion metrics---\textbf{12.0\% lower waiting time} ($0.40\text{ s}$ vs.\ $0.45\text{ s}$), \textbf{8.5\% fewer stopped vehicles} ($5.09$ vs.\ $5.56$), and \textbf{1.4~s shorter travel time} ($144.57\text{ s}$ vs.\ $145.96\text{ s}$)---with zero additional runtime overhead at inference time.
+\end{enumerate}
+
+% ==============================================================================
+% CHAPTER 6: REMAINING WORK & PROJECT SCHEDULE
+% ==============================================================================
+\chapter{Remaining Work \& Project Schedule}
+
+\section{Milestone Status and Remaining Tasks}
+With the core \texttt{libsumo} pipeline, all four controllers, and the 5-seed \texttt{grid4x4} benchmarks complete ahead of schedule, the remaining project phase focuses on deeper scientific validation, ablations, and heavy-demand robustness testing. Table~\ref{tab:status} summarizes current milestone completion and planned work, and Figure~\ref{fig:gantt} visualizes the updated 8-month schedule.
+
+\begin{table}[H]
+\centering
+\caption{Project Milestone Status and Remaining Work}
+\label{tab:status}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.2cm}lX@{}}
+\toprule
+\textbf{Milestone} & \textbf{Status} & \textbf{Details} \\
+\midrule
+Env Setup \& \texttt{libsumo} Pipeline & Completed & SUMO 1.27, \texttt{libsumo} 1.29 ($\approx 15\times$ speedup), \texttt{sumo-rl}, \texttt{--tripinfo-output} harness, and \texttt{--gui} demo mode. \\
+Fixed-Time \& Max-Pressure Baselines & Completed & 5-seed 3600~s evaluations on \texttt{grid4x4} completed and archived. \\
+IPPO \& CTDE MAPPO on \texttt{grid4x4} & Completed & 25-episode training and 5-seed deterministic evaluations showing monotonic improvement across all 4 methods. \\
+Critic \& Reward Ablation Study & Planned & Compare \texttt{neighbor} vs.\ \texttt{global} centralized critic and \texttt{diff-waiting-time} vs.\ \texttt{pressure} and \texttt{queue} rewards. \\
+Heavy-Traffic \& Demand Generalization & Planned & Stress-test controllers across scaled demand multipliers ($1.5\times$--$3.0\times$) and unseen asymmetric directional \texttt{.rou.xml} flows (including heavy-demand training). \\
+Final Packaging \& Thesis Report & Planned & Finalize reproducible open-source GitHub release, documentation, and final project defense report. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_gantt.png}
+    \caption{Updated 8-Month Project Gantt Chart Highlighting Completed Milestones and Remaining Work.}
+    \label{fig:gantt}
+\end{figure}
+
+% ==============================================================================
+% CHAPTER 7: CONCLUSION
+% ==============================================================================
+\chapter{Conclusion}
+
+This progress report presented the architecture, implementation, and multi-seed experimental evaluation of our CTDE MAPPO adaptive traffic signal control system. By integrating in-process \texttt{libsumo} simulation, parameter-shared decentralized actors, neighbor-augmented centralized critics, a strictly on-policy rollout buffer, and exact SUMO \texttt{--tripinfo-output} travel-time evaluation, we achieved fast, reproducible training and established a complete four-controller benchmark ladder on the 16-intersection RESCO \texttt{grid4x4} network.
+
+Empirical results across five seeds confirm that CTDE MAPPO consistently outperforms Fixed-Time, Varaiya Max-Pressure, and Independent PPO across every measured metric, reducing average waiting time by $93.8\%$ over Fixed-Time and $12.0\%$ over IPPO while cutting average travel time by $58.3\text{ s}$. With the core algorithmic and benchmarking milestones completed, the remaining months will be devoted to controlled critic/reward ablations, heavy-traffic and unseen demand generalization tests, and final software packaging.
+
+% ==============================================================================
+% BIBLIOGRAPHY
+% ==============================================================================
+\begin{thebibliography}{13}
+\addcontentsline{toc}{chapter}{Bibliography}
+
+\bibitem{wiering2000}
+M.~Wiering, ``Multi-Agent Reinforcement Learning for Traffic Light Control,'' in \textit{Proceedings of the 17th International Conference on Machine Learning (ICML)}, 2000.
+
+\bibitem{wei2019presslight}
+H.~Wei, C.~Chen, G.~Zheng, K.~Wu, V.~Gayah, K.~Xu, and Z.~Li, ``PressLight: Learning Max Pressure Control to Coordinate Traffic Signals in Arterial Network,'' in \textit{Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery \& Data Mining (KDD)}, 2019, pp.~1290--1298.
+
+\bibitem{vanderpol2016}
+E.~van der Pol and F.~A. Oliehoek, ``Coordinated Deep Reinforcement Learners for Traffic Light Control,'' in \textit{NIPS Workshop on Learning, Inference and Control of Multi-Agent Systems}, 2016.
+
+\bibitem{schulman2017ppo}
+J.~Schulman, F.~Wolski, P.~Dhariwal, A.~Radford, and O.~Klimov, ``Proximal Policy Optimization Algorithms,'' \textit{arXiv preprint arXiv:1707.06347}, 2017.
+
+\bibitem{yu2022mappo}
+C.~Yu, A.~Velu, E.~Vinitsky, J.~Gao, Y.~Wang, A.~Bayen, and Y.~Wu, ``The Surprising Effectiveness of PPO in Cooperative Multi-Agent Games,'' in \textit{Advances in Neural Information Processing Systems (NeurIPS), Datasets and Benchmarks Track}, 2022.
+
+\bibitem{noaeen2022review}
+M.~Noaeen, A.~Naik, L.~Goodman, J.~Crebo, T.~Abrar, Z.~S.~H. Abad, A.~L.~C. Bazzan, and B.~Far, ``Reinforcement Learning in Urban Network Traffic Signal Control: A Systematic Literature Review,'' \textit{Expert Systems with Applications}, vol.~199, p.~116830, 2022.
+
+\bibitem{bouktif2023}
+S.~Bouktif, A.~Cheniki, A.~Ouni, and H.~El-Sayed, ``Deep Reinforcement Learning for Traffic Signal Control with Consistent State and Reward Design Approach,'' \textit{Knowledge-Based Systems}, vol.~267, p.~110440, 2023.
+
+\bibitem{bao2023federated}
+J.~Bao, C.~Wu, Y.~Lin, L.~Zhong, X.~Chen, and R.~Yin, ``A Scalable Approach to Optimize Traffic Signal Control with Federated Reinforcement Learning,'' \textit{Scientific Reports}, vol.~13, p.~19184, 2023.
+
+\bibitem{liu2023gplight}
+Y.~Liu, G.~Luo, Q.~Yuan, J.~Li, L.~Jin, B.~Chen, and R.~Pan, ``GPLight: Grouped Multi-Agent Reinforcement Learning for Large-Scale Traffic Signal Control,'' in \textit{Proceedings of the 32nd International Joint Conference on Artificial Intelligence (IJCAI)}, 2023, pp.~199--207.
+
+\bibitem{su2023emvlight}
+H.~Su, Y.~D. Zhong, J.~Y.~J. Chow, B.~Dey, and L.~Jin, ``EMVLight: A Multi-Agent Reinforcement Learning Framework for an Emergency Vehicle Decentralized Routing and Traffic Signal Control System,'' \textit{Transportation Research Part C: Emerging Technologies}, vol.~146, p.~103955, 2023.
+
+\bibitem{bie2024hetero}
+Y.~Bie, Y.~Ji, and D.~Ma, ``Multi-Agent Deep Reinforcement Learning Collaborative Traffic Signal Control Method Considering Intersection Heterogeneity,'' \textit{Transportation Research Part C: Emerging Technologies}, vol.~164, p.~104663, 2024.
+
+\bibitem{zhang2024heterolight}
+Y.~Zhang, P.~Li, M.~Fan, and G.~Sartoretti, ``HeteroLight: A General and Efficient Learning Approach for Heterogeneous Traffic Signal Control,'' in \textit{Proceedings of the IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)}, 2024, pp.~1010--1017.
+
+\bibitem{cai2025xlight}
+S.~Cai, J.~Fang, and M.~Xu, ``Xlight: An Interpretable Multiagent Reinforcement Learning Approach for Traffic Signal Control,'' \textit{Expert Systems with Applications}, vol.~273, p.~126938, 2025.
+
+\end{thebibliography}
+
+\end{document}

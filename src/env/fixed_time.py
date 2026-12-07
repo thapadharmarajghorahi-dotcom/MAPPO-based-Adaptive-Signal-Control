@@ -27,6 +27,8 @@ def main():
     parser.add_argument("--num-seconds", type=int, default=3600)
     parser.add_argument("--delta-time", type=int, default=5)
     parser.add_argument("--seeds", type=int, nargs="+", default=[42, 43, 44, 45, 46])
+    parser.add_argument("--scale", type=float, default=1.0, help="Traffic demand multiplier.")
+    parser.add_argument("--gui", action="store_true", help="Launch SUMO-GUI to visualize Fixed-Time.")
     args = parser.parse_args()
 
     evaluate_controller(
@@ -37,6 +39,9 @@ def main():
         delta_time=args.delta_time,
         reward_fn="diff-waiting-time",
         fixed_ts=True,
+        use_gui=args.gui,
+        scale=args.scale,
+        save_outputs=(not args.gui and args.scale == 1.0),
     )
 
 

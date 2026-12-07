@@ -22,7 +22,7 @@ from src.algorithms.common import (  # noqa: E402
     critic_obs_dimension,
     ppo_update,
 )
-from src.env.make_env import get_grid4x4_neighbors, make_grid4x4_env  # noqa: E402
+from src.env.make_env import get_grid4x4_neighbors, get_sumo_env, make_grid4x4_env  # noqa: E402
 from src.harness.eval_runner import evaluate_controller  # noqa: E402
 
 
@@ -44,6 +44,8 @@ def train_on_policy(
     ppo_epochs: int = 4,
     num_minibatches: int = 4,
     seed: int = 42,
+    train_scales: tuple[float, ...] = (1.0,),
+    reward_fn: str = "diff-waiting-time",
 ) -> Path:
     """Train a parameter-shared actor + critic (IPPO or MAPPO) on grid4x4."""
     torch.manual_seed(seed)
@@ -52,14 +54,16 @@ def train_on_policy(
     CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
+    first_scale = float(train_scales[0])
     env = make_grid4x4_env(
         seed=seed,
         num_seconds=num_seconds,
         delta_time=delta_time,
-        reward_fn="diff-waiting-time",
+        reward_fn=reward_fn,
         fixed_ts=False,
         use_gui=False,
         sumo_warnings=False,
+        scale=first_scale,
     )
     obs_dict, _ = env.reset(seed=seed)
     agent_ids = list(env.agents)
@@ -90,9 +94,12 @@ def train_on_policy(
         norm_arr = obs_rms.normalize(stacked)
         return {aid: norm_arr[i] for i, aid in enumerate(agent_ids)}, norm_arr
 
+    sumo_env = get_sumo_env(env)
     for ep in range(1, episodes + 1):
         ep_t0 = time.perf_counter()
+        ep_scale = float(train_scales[(ep - 1) % len(train_scales)])
         if ep > 1:
+            sumo_env.additional_sumo_cmd = f"--scale {ep_scale}" if ep_scale != 1.0 else None
             obs_dict, _ = env.reset(seed=seed + ep - 1)
 
         ep_rewards = []
@@ -179,6 +186,7 @@ def train_on_policy(
 
         train_rows.append({
             "episode": ep,
+            "scale": ep_scale,
             "avg_waiting_time": round(mean_wait, 4),
             "avg_stopped": round(mean_stopped, 4),
             "cumulative_mean_reward": round(cum_rew, 4),
@@ -192,6 +200,8 @@ def train_on_policy(
         payload = {
             "algo": algo_name,
             "critic_mode": critic_mode,
+            "reward_fn": reward_fn,
+            "train_scales": list(train_scales),
             "obs_dim": obs_dim,
             "n_agents": n_agents,
             "act_dim": act_dim,
@@ -207,7 +217,7 @@ def train_on_policy(
             torch.save(payload, CHECKPOINT_DIR / f"{algo_name}_grid4x4_best.pt")
 
         print(
-            f"[{algo_name} ep {ep:02d}/{episodes}] wait={mean_wait:.2f}s | "
+            f"[{algo_name} ep {ep:02d}/{episodes} | {ep_scale:.1f}x] wait={mean_wait:.2f}s | "
             f"stopped={mean_stopped:.2f} | cum_rew={cum_rew:.3f} | "
             f"ent={mean_ent:.3f} | dt={ep_dt:.1f}s"
         )
@@ -229,6 +239,9 @@ def evaluate_checkpoint(
     seeds: tuple[int, ...] = (42, 43, 44, 45, 46),
     num_seconds: int = 3600,
     delta_time: int = 5,
+    use_gui: bool = False,
+    scale: float = 1.0,
+    save_outputs: bool = True,
 ) -> dict:
     """Evaluate a trained actor deterministically (CTDE: critic discarded)."""
     ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
@@ -261,6 +274,9 @@ def evaluate_checkpoint(
         seeds=seeds,
         num_seconds=num_seconds,
         delta_time=delta_time,
-        reward_fn="diff-waiting-time",
+        reward_fn=ckpt.get("reward_fn", "diff-waiting-time"),
         fixed_ts=False,
+        use_gui=use_gui,
+        scale=scale,
+        save_outputs=save_outputs,
     )

@@ -11,13 +11,15 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from paths import OUTPUT_DIR  # noqa: E402
 
-ORDER = ["fixedtime", "max_pressure", "ippo", "mappo"]
+ORDER = ["fixedtime", "max_pressure", "ippo", "mappo", "ippo_pressure", "mappo_pressure"]
 
 DISPLAY_NAMES = {
     "fixedtime": "Fixed-Time (RESCO)",
     "max_pressure": "Max-Pressure",
-    "ippo": "IPPO (Shared)",
-    "mappo": "MAPPO (CTDE)",
+    "ippo": "IPPO (diff-wait)",
+    "mappo": "MAPPO (diff-wait)",
+    "ippo_pressure": "IPPO (pressure)",
+    "mappo_pressure": "MAPPO (pressure)",
 }
 
 
